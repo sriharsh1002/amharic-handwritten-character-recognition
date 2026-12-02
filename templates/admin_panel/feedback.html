@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Feedback Analysis{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1">Feedback Analysis</h3>
+        <p class="text-muted mb-0">User feedback on recognition results</p>
+    </div>
+    <a href="{% url 'admin_panel:dashboard' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
+</div>
+
+<!-- Stats Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Total Feedback</h6>
+                <h2 class="text-primary mb-0">{{ total_feedback }}</h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Positive</h6>
+                <h2 class="text-success mb-0">{{ positive_feedback }}</h2>
+                {% if total_feedback > 0 %}
+                <small class="text-muted">
+                    {% widthratio positive_feedback total_feedback 100 %}%
+                </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Negative</h6>
+                <h2 class="text-danger mb-0">{{ negative_feedback }}</h2>
+                {% if total_feedback > 0 %}
+                <small class="text-muted">
+                    {% widthratio negative_feedback total_feedback 100 %}%
+                </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Unsure</h6>
+                <h2 class="text-warning mb-0">{{ unsure_feedback }}</h2>
+                {% if total_feedback > 0 %}
+                <small class="text-muted">
+                    {% widthratio unsure_feedback total_feedback 100 %}%
+                </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Incorrect Predictions Alert -->
+{% if incorrect_predictions %}
+<div class="alert alert-danger mb-4" role="alert">
+    <h5 class="alert-heading"><i class="bi bi-exclamation-triangle"></i> Attention Required</h5>
+    <p class="mb-0">{{ incorrect_predictions|length }} incorrect predictions reported. Consider retraining the model with corrected data.</p>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0"><i class="bi bi-x-circle"></i> Incorrect Predictions</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 80px;">Image</th>
+                        <th>User</th>
+                        <th>Predicted</th>
+                        <th>Correct Label</th>
+                        <th>Confidence</th>
+                        <th>Model</th>
+                        <th>Date</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fb in incorrect_predictions %}
+                    <tr>
+                        <td>
+                            {% if fb.uploaded_image %}
+                            <img src="{{ fb.uploaded_image.url }}" 
+                                 alt="Input" 
+                                 class="img-thumbnail"
+                                 style="width: 60px; height: 60px; object-fit: contain;">
+                            {% endif %}
+                        </td>
+                        <td><small>{{ fb.user.username }}</small></td>
+                        <td>
+                            <span style="font-size: 24px; font-weight: bold; color: #dc3545;">
+                                {{ fb.predicted_label }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if fb.correct_label %}
+                            <span style="font-size: 24px; font-weight: bold; color: #28a745;">
+                                {{ fb.correct_label }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">Not provided</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">
+                                {{ fb.confidence|floatformat:2 }}%
+                            </span>
+                        </td>
+                        <td><small class="text-muted">{{ fb.model_used.name|default:"Unknown" }}</small></td>
+                        <td>
+                            <small class="text-muted">
+                                {{ fb.feedback_timestamp|date:"M d, H:i" }}
+                            </small>
+                        </td>
+                        <td>
+                            {% if fb.feedback_notes %}
+                            <small>{{ fb.feedback_notes|truncatewords:5 }}</small>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Feedback -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white">
+        <h5 class="mb-0">Recent Feedback</h5>
+    </div>
+    <div class="card-body p-0">
+        {% if recent_feedback %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 80px;">Image</th>
+                        <th>User</th>
+                        <th>Predicted</th>
+                        <th>Confidence</th>
+                        <th>Feedback</th>
+                        <th>Correct Label</th>
+                        <th>Model</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fb in recent_feedback %}
+                    <tr>
+                        <td>
+                            {% if fb.uploaded_image %}
+                            <img src="{{ fb.uploaded_image.url }}" 
+                                 alt="Input" 
+                                 class="img-thumbnail"
+                                 style="width: 60px; height: 60px; object-fit: contain;">
+                            {% endif %}
+                        </td>
+                        <td><small>{{ fb.user.username }}</small></td>
+                        <td>
+                            <span style="font-size: 20px; font-weight: bold;">
+                                {{ fb.predicted_label }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">
+                                {{ fb.confidence|floatformat:2 }}%
+                            </span>
+                        </td>
+                        <td>
+                            {% if fb.user_feedback == 'correct' %}
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle"></i> Correct
+                            </span>
+                            {% elif fb.user_feedback == 'incorrect' %}
+                            <span class="badge bg-danger">
+                                <i class="bi bi-x-circle"></i> Incorrect
+                            </span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="bi bi-question-circle"></i> Unsure
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if fb.correct_label %}
+                            <span style="font-size: 20px; font-weight: bold;">
+                                {{ fb.correct_label }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td><small class="text-muted">{{ fb.model_used.name|default:"Unknown" }}</small></td>
+                        <td>
+                            <small class="text-muted">
+                                {{ fb.feedback_timestamp|date:"M d, H:i" }}
+                            </small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 48px; color: #ccc;"></i>
+            <p class="text-muted mt-3">No feedback available yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .card {
+        border-radius: 10px;
+    }
+    
+    .card-header {
+        border-bottom: 2px solid #f0f0f0;
+        padding: 1rem 1.5rem;
+        border-radius: 10px 10px 0 0;
+    }
+    
+    .img-thumbnail {
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 4px;
+        background-color: #fff;
+    }
+</style>
+{% endblock %}

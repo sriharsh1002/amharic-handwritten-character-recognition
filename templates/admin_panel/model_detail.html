@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Model Detail - Amharic OCR{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Model Detail</h4>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <h5 class="mb-2">{{ model.name }}</h5>
+    <p class="mb-1">
+      <strong>CNN:</strong> {{ model.get_cnn_model_display }}
+    </p>
+    <p class="mb-1">
+      <strong>Classifier:</strong> {{ model.get_classifier_display }}
+    </p>
+    <p class="mb-1">
+      <strong>Status:</strong> {{ model.get_status_display }}
+    </p>
+    <p class="mb-1">
+      <strong>Preprocessing Config:</strong> {{ model.preprocessing_config.name }}
+    </p>
+    <p class="mb-1">
+      <strong>Deployed:</strong> {{ model.is_deployed|yesno:"Yes,No" }}
+    </p>
+    <p class="mb-1">
+      <strong>Trained At:</strong> {{ model.trained_at|date:"Y-m-d H:i" }}
+    </p>
+    <p class="mb-0">
+      <strong>Model File:</strong> {{ model.model_file.name }}
+    </p>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-3">
+  <div class="card-body">
+    <h5 class="mb-3">Performance Metrics</h5>
+    {% if model.accuracy %}
+      <p class="mb-1"><strong>Accuracy:</strong> {{ model.accuracy|floatformat:4 }}</p>
+      <p class="mb-1"><strong>Precision:</strong> {{ model.precision|floatformat:4 }}</p>
+      <p class="mb-1"><strong>Recall:</strong> {{ model.recall|floatformat:4 }}</p>
+      <p class="mb-0"><strong>F1-score:</strong> {{ model.f1_score|floatformat:4 }}</p>
+    {% else %}
+      <p class="mb-0 text-muted">Model not trained yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<a href="{% url 'admin_panel:models' %}" class="btn btn-secondary">Back to Models</a>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Upload Image{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-upload"></i> Upload Handwritten Character</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Upload Form -->
+                    <form id="uploadForm">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Select Image (PNG or JPG)</label>
+                            <input type="file" class="form-control" id="imgFile" accept="image/*" required>
+                        </div>
+                        
+                        <div id="prevBox" style="display:none;" class="mb-3 text-center">
+                            <img id="prevImg" src="" class="img-fluid border" style="max-height:250px;">
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary btn-lg w-100" id="subBtn">
+                            <i class="bi bi-search"></i> Recognize
+                        </button>
+                    </form>
+                    
+                    <!-- Results -->
+                    <div id="resBox" style="display:none;" class="mt-4">
+                        <hr>
+                        <div class="alert alert-success">
+                            <h1 class="text-center" id="charRes" style="font-size:4rem;"></h1>
+                            <p class="text-center mb-0"><strong>Confidence: <span id="confRes"></span></strong></p>
+                        </div>
+                        
+                        <h6>Top 3 Predictions:</h6>
+                        <ul class="list-group mb-3" id="top3list"></ul>
+                        
+                        <p class="text-muted text-center">
+                            <small>Model: <span id="modName"></span> | Accuracy: <span id="modAcc"></span>%</small>
+                        </p>
+                    </div>
+                    
+                    <!-- Error -->
+                    <div id="errBox" class="alert alert-danger mt-3" style="display:none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+    
+    console.log("🟢 Script loaded");
+    
+    // Get elements
+    const form = document.getElementById('uploadForm');
+    const imgFile = document.getElementById('imgFile');
+    const prevImg = document.getElementById('prevImg');
+    const prevBox = document.getElementById('prevBox');
+    const subBtn = document.getElementById('subBtn');
+    const resBox = document.getElementById('resBox');
+    const errBox = document.getElementById('errBox');
+    const charRes = document.getElementById('charRes');
+    const confRes = document.getElementById('confRes');
+    const top3list = document.getElementById('top3list');
+    const modName = document.getElementById('modName');
+    const modAcc = document.getElementById('modAcc');
+    
+    console.log("🟢 Elements loaded:", {form, imgFile, resBox, errBox});
+    
+    // Preview
+    imgFile.addEventListener('change', function() {
+        console.log("📷 File selected");
+        const file = this.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                prevImg.src = e.target.result;
+                prevBox.style.display = 'block';
+                console.log("✅ Preview shown");
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+    
+    // Submit
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        console.log("🚀 Form submitted");
+        
+        // Reset
+        resBox.style.display = 'none';
+        errBox.style.display = 'none';
+        subBtn.disabled = true;
+        subBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Processing...';
+        
+        const formData = new FormData();
+        formData.append('image', imgFile.files[0]);
+        
+        const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        console.log("🔒 CSRF:", csrf ? "OK" : "MISSING");
+        
+        try {
+            console.log("📤 Fetching /user/recognize/");
+            const response = await fetch('/user/recognize/', {
+                method: 'POST',
+                body: formData,
+                headers: {'X-CSRFToken': csrf}
+            });
+            
+            console.log("📥 Status:", response.status);
+            const data = await response.json();
+            console.log("📦 Data:", data);
+            
+            if (data.success) {
+                console.log("✅ SUCCESS! Showing results...");
+                
+                charRes.textContent = data.predicted_character;
+                confRes.textContent = data.confidence.toFixed(2) + '%';
+                modName.textContent = data.model_name;
+                modAcc.textContent = data.model_accuracy.toFixed(2);
+                
+                top3list.innerHTML = '';
+                data.top_predictions.forEach(function(p, i) {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item d-flex justify-content-between align-items-center';
+                    li.innerHTML = `
+                        <span><strong>${i+1}.</strong> <span style="font-size:1.5rem;">${p.character}</span></span>
+                        <span class="badge bg-primary rounded-pill">${p.confidence.toFixed(2)}%</span>
+                    `;
+                    top3list.appendChild(li);
+                });
+                
+                resBox.style.display = 'block';
+                console.log("✅ Result box visible");
+                
+            } else {
+                console.error("❌ Failed:", data.error);
+                errBox.textContent = data.error;
+                errBox.style.display = 'block';
+            }
+            
+        } catch (err) {
+            console.error("💥 Error:", err);
+            errBox.textContent = 'Error: ' + err.message;
+            errBox.style.display = 'block';
+        } finally {
+            subBtn.disabled = false;
+            subBtn.innerHTML = '<i class="bi bi-search"></i> Recognize';
+        }
+    });
+    
+    console.log("🟢 Script ready");
+})();
+</script>
+{% endblock %}

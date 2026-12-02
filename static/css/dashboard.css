@@ -1,0 +1,139 @@
+/* Premium Dashboard Styles for Amharic OCR */
+
+:root {
+    --primary-gradient: linear-gradient(135deg, #4361ee, #4cc9f0);
+    --secondary-gradient: linear-gradient(135deg, #3a0ca3, #4361ee);
+    --success-gradient: linear-gradient(135deg, #2ecc71, #27ae60);
+    --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    --card-shadow-hover: 0 15px 35px rgba(67, 97, 238, 0.15);
+}
+
+/* Card Enhancements */
+.card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border-radius: 20px !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--card-shadow-hover) !important;
+}
+
+.card-header.bg-primary {
+    background: var(--primary-gradient) !important;
+    border-bottom: none;
+}
+
+/* Recognition Result Animation */
+#dashResBox h1.display-1 {
+    animation: pulseChar 2s infinite;
+    text-shadow: 0 10px 20px rgba(46, 204, 113, 0.2);
+}
+
+@keyframes pulseChar {
+    0% { transform: scale(1); filter: brightness(1); }
+    50% { transform: scale(1.05); filter: brightness(1.1); }
+    100% { transform: scale(1); filter: brightness(1); }
+}
+
+/* Upload Zone Hover Effects */
+.upload-zone {
+    border: 2px dashed #4361ee !important;
+    background: #f8faff !important;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+}
+
+.upload-zone:hover {
+    background: #ffffff !important;
+    border-color: #4cc9f0 !important;
+    transform: scale(1.02);
+}
+
+.upload-zone i {
+    color: #4361ee;
+}
+
+/* Statistics Icons Backgrounds */
+.rounded-circle.bg-primary.bg-opacity-10 {
+    background: var(--primary-gradient) !important;
+}
+.rounded-circle.bg-primary.bg-opacity-10 i {
+    color: white !important;
+}
+
+.rounded-circle.bg-success.bg-opacity-10 {
+    background: var(--success-gradient) !important;
+}
+.rounded-circle.bg-success.bg-opacity-10 i {
+    color: white !important;
+}
+
+/* Navigation Table Styles */
+#recHistoryTable thead {
+    background: #fdfdfd;
+}
+
+#recHistoryTable th {
+    font-weight: 700;
+    color: #64748b;
+    border-top: none;
+}
+
+#recHistoryTable tr {
+    border-bottom: 20px solid transparent; /* Visual spacing */
+}
+
+#recHistoryTable td {
+    background: white;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+}
+
+/* Welcome Header Gradient Text */
+h3.fw-bold {
+    background: linear-gradient(90deg, #1e293b, #4361ee);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Prediction Chips Styling */
+.top-predictions .bg-light {
+    border: none !important;
+    background: rgba(67, 97, 238, 0.05) !important;
+    border-radius: 12px !important;
+    transition: all 0.25s ease;
+}
+
+.top-predictions div:hover .bg-light {
+    background: var(--primary-gradient) !important;
+    color: white !important;
+    transform: scale(1.1);
+}
+
+.top-predictions div:hover .text-muted {
+    color: white !important;
+    opacity: 0.8;
+}
+
+/* Recognition Input Image Animation */
+#dashPrevImg {
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    animation: fadeInImg 0.6s ease-out;
+}
+
+@keyframes fadeInImg {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Button Micro-interactions */
+.btn-primary.shadow-sm {
+    background: var(--primary-gradient) !important;
+    border: none !important;
+}
+
+.btn-primary.shadow-sm:hover {
+    box-shadow: 0 8px 20px rgba(67, 97, 238, 0.3) !important;
+    transform: translateY(-2px);
+}

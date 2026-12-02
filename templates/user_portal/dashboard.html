@@ -1,0 +1,546 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Amharic OCR Dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-md-7">
+    <h3 class="mb-1 fw-bold">Welcome, {{ user.username }}!</h3>
+    <p class="text-muted mb-0">Experience the power of Handwritten Amharic Character Recognition.</p>
+  </div>
+  <div class="col-md-5 text-md-end mt-3 mt-md-1">
+      <span class="badge bg-primary p-2 shadow-sm rounded-pill">
+          <i class="bi bi-cpu"></i> Deployed Model: {{ deployed_model.name|default:"None" }}
+      </span>
+  </div>
+</div>
+
+{% if user.is_staff %}
+<div class="alert alert-info border-0 shadow-sm rounded-pill mb-4 px-4 py-2 animate__animated animate__fadeInDown">
+    <div class="d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-shield-check me-2"></i> <strong>Admin Mode:</strong> You can test recognition models directly from here.</span>
+        <a href="{% url 'admin_panel:dashboard' %}" class="btn btn-sm btn-info rounded-pill px-3 text-white fw-bold">Switch to Admin Panel</a>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-5">
+    <!-- RECOGNITION SECTION (Same Page!) -->
+    <div class="col-lg-5">
+        <div class="card shadow border-0 overflow-hidden h-100" style="border-radius: 16px;">
+            <div class="card-header bg-primary text-white py-3 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-upload"></i> Recognition</h5>
+                <span class="badge bg-white text-primary" id="modelStatus">Ready</span>
+            </div>
+            
+            <div class="card-body p-4">
+                <form id="dashboardUploadForm" class="mb-4">
+                    {% csrf_token %}
+                    <div class="mb-4 text-center">
+                        <label for="dashImgFile" class="form-label d-block text-start mb-2 fw-semibold">Select Handwritten Image</label>
+                        <div class="upload-zone border border-2 border-dashed rounded-3 p-4 bg-light text-center position-relative" id="dropArea">
+                            <i class="bi bi-image fs-1 text-primary opacity-50"></i>
+                            <p class="mb-0 mt-2 text-muted small">Drop image or click to browse</p>
+                            <input type="file" class="form-control opacity-0 position-absolute top-0 start-0 w-100 h-100 cursor-pointer" id="dashImgFile" accept="image/*" required>
+                        </div>
+                    </div>
+                    
+                    <div id="dashPrevBox" style="display:none;" class="mb-4 text-center animate__animated animate__fadeIn">
+                        <div class="position-relative d-inline-block">
+                            <img id="dashPrevImg" src="" class="img-fluid rounded border shadow-sm" style="max-height: 200px; border-width: 3px !important;">
+                            <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-2 rounded-circle" id="clearBtn">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill shadow-sm" id="dashSubBtn">
+                        <i class="bi bi-lightning-fill"></i> Recognize Character
+                    </button>
+                </form>
+                
+                <!-- Recognition Result (Same Page, No Refresh!) -->
+                <div id="dashResBox" style="display:none;" class="animate__animated animate__fadeInUp">
+                    <div class="result-card p-3 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-25 mb-3">
+                        <div class="row align-items-center">
+                            <div class="col-12 text-center mb-2">
+                                <span class="badge bg-success mb-2">Recognition Result</span>
+                            </div>
+                            <div class="col-12 text-center">
+                                <h1 class="display-1 fw-bold text-success mb-0 amharic-text" id="dashCharRes"></h1>
+                                <p class="mb-0 fw-semibold text-success"><i class="bi bi-bar-chart"></i> Confidence: <span id="dashConfRes"></span></p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="top-predictions mt-4">
+                        <h6 class="fw-bold mb-3 d-flex align-items-center">
+                            <i class="bi bi-list-stars text-primary me-2"></i> Alternative Predictions
+                        </h6>
+                        <div class="row g-2" id="dashTop3list">
+                            <!-- JS generates chips here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Loading State -->
+                <div id="dashLoadingBox" style="display:none;" class="text-center py-5">
+                    <div class="spinner-grow text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="text-muted fw-semibold">Analyzing character patterns...</p>
+                </div>
+                
+                <!-- Error State -->
+                <div id="dashErrBox" class="alert alert-danger mt-3 border-0 shadow-sm" style="display:none; border-radius: 12px;"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- STATS AND RECENT ACTIVITY -->
+    <div class="col-lg-7">
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100 overflow-hidden" style="border-radius:16px;">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                            <i class="bi bi-activity text-primary fs-3"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted small fw-bold text-uppercase mb-1">Total Recognitions</h6>
+                            <h3 class="fw-bold mb-0" id="statTotalRec">{{ total_recognitions }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100 overflow-hidden" style="border-radius:16px;">
+                    <div class="card-body p-4 d-flex align-items-center">
+                        <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3">
+                            <i class="bi bi-alphabet-uppercase text-success fs-3"></i>
+                        </div>
+                        <div>
+                            <h6 class="text-muted small fw-bold text-uppercase mb-1">Total Classes</h6>
+                            <h3 class="fw-bold mb-0">{{ total_characters }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow border-0 h-100" style="border-radius: 16px;">
+            <div class="card-header bg-white py-3 px-4 border-bottom border-light">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history"></i> Recent Recognition History</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle text-nowrap" id="recHistoryTable">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="px-4 border-0 text-muted small fw-bold text-uppercase" style="width: 80px;">Image</th>
+                                <th class="border-0 text-muted small fw-bold text-uppercase">Predicted</th>
+                                <th class="border-0 text-muted small fw-bold text-uppercase">Confidence</th>
+                                <th class="border-0 text-muted small fw-bold text-uppercase">Date</th>
+                                <th class="px-4 border-0 text-muted small fw-bold text-uppercase text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTbody">
+                            {% if recent_results %}
+                                {% for result in recent_results %}
+                                    <tr id="result-{{ result.id }}" class="animate__animated animate__fadeIn">
+                                        <td class="px-4">
+                                            {% if result.uploaded_image %}
+                                                <img src="{{ result.uploaded_image.url }}" 
+                                                    alt="Input" 
+                                                    class="img-thumbnail border-0 shadow-sm"
+                                                    style="width: 50px; height: 50px; object-fit: contain; border-radius: 8px;">
+                                            {% else %}
+                                                <span class="text-muted">No image</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="amharic-text fs-4 fw-bold">
+                                                {{ result.predicted_label }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if result.confidence >= 80 %}
+                                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
+                                                    {{ result.confidence|floatformat:1 }}%
+                                                </span>
+                                            {% elif result.confidence >= 50 %}
+                                                <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">
+                                                    {{ result.confidence|floatformat:1 }}%
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">
+                                                    {{ result.confidence|floatformat:1 }}%
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">
+                                                {{ result.timestamp|date:"M d, Y" }}<br>
+                                                {{ result.timestamp|time:"h:i A" }}
+                                            </small>
+                                        </td>
+                                        <td class="px-4 text-center">
+                                            {% if result.user_feedback %}
+                                                {% if result.user_feedback == 'correct' %}
+                                                    <span class="badge bg-success rounded-pill"><i class="bi bi-check-circle"></i> Correct</span>
+                                                {% elif result.user_feedback == 'incorrect' %}
+                                                    <span class="badge bg-danger rounded-pill"><i class="bi bi-x-circle"></i> Incorrect</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary rounded-pill"><i class="bi bi-question-circle"></i> Unsure</span>
+                                                {% endif %}
+                                            {% else %}
+                                                 <button class="btn btn-sm btn-outline-primary rounded-pill px-3 feedback-btn" data-result-id="{{ result.id }}" data-label="{{ result.predicted_label }}">
+                                                     <i class="bi bi-chat-left-text"></i> Feedback
+                                                 </button>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr id="noRecordsRow">
+                                    <td colspan="5" class="text-center py-5">
+                                        <div class="mb-3">
+                                            <i class="bi bi-cloud-upload" style="font-size: 48px; color: #dee2e6;"></i>
+                                        </div>
+                                        <p class="text-muted mb-0">No recognition history yet.</p>
+                                        <small class="text-muted">Your attempts will appear here automatically.</small>
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feedback Modal -->
+<div class="modal fade" id="feedbackModal" tabindex="-1" style="border-radius: 20px;">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+      <div class="modal-header border-0 pb-0 px-4 pt-4">
+        <h5 class="modal-title fw-bold">Help us improve!</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <form id="feedbackForm">
+          <input type="hidden" id="resultId" name="result_id">
+          
+          <div class="mb-4 text-center">
+            <p class="text-muted mb-2">We predicted:</p>
+            <h1 id="predictedLabel" class="amharic-text display-3 fw-bold text-primary mb-0"></h1>
+          </div>
+          
+          <div class="mb-4">
+            <label class="form-label d-block fw-bold mb-3">Is this correct?</label>
+            <div class="d-flex gap-2">
+                <input type="radio" class="btn-check" name="feedback" id="correct" value="correct" required>
+                <label class="btn btn-outline-success flex-fill rounded-3 py-2" for="correct">
+                    <i class="bi bi-check-circle"></i> Yes
+                </label>
+
+                <input type="radio" class="btn-check" name="feedback" id="incorrect" value="incorrect">
+                <label class="btn btn-outline-danger flex-fill rounded-3 py-2" for="incorrect">
+                    <i class="bi bi-x-circle"></i> No
+                </label>
+
+                <input type="radio" class="btn-check" name="feedback" id="unsure" value="unsure">
+                <label class="btn btn-outline-secondary flex-fill rounded-3 py-2" for="unsure">
+                    <i class="bi bi-question-circle"></i> Not sure
+                </label>
+            </div>
+          </div>
+          
+          <div id="correctLabelDiv" style="display: none;" class="animate__animated animate__fadeIn">
+            <div class="mb-4">
+              <label for="correctLabel" class="form-label fw-bold small text-uppercase text-muted">Correct Character</label>
+              <input type="text" class="form-control rounded-3" id="correctLabel" name="correct_label" placeholder="What's the right character?">
+            </div>
+          </div>
+          
+          <div class="mb-3">
+            <label for="notes" class="form-label fw-bold small text-uppercase text-muted">Additional Notes (Optional)</label>
+            <textarea class="form-control rounded-3" id="notes" name="notes" rows="2" placeholder="Any comments..."></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-0 px-4 pb-4 pt-0">
+        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="submitFeedback()">Submit Feedback</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+    /* Custom font for Amharic text */
+    .amharic-text {
+        font-family: 'Noto Sans Ethiopic', Arial, sans-serif !important;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    'use strict';
+    
+    // Elements
+    const form = document.getElementById('dashboardUploadForm');
+    const imgFile = document.getElementById('dashImgFile');
+    const prevImg = document.getElementById('dashPrevImg');
+    const prevBox = document.getElementById('dashPrevBox');
+    const subBtn = document.getElementById('dashSubBtn');
+    const resBox = document.getElementById('dashResBox');
+    const errBox = document.getElementById('dashErrBox');
+    const loadBox = document.getElementById('dashLoadingBox');
+    const charRes = document.getElementById('dashCharRes');
+    const confRes = document.getElementById('dashConfRes');
+    const top3list = document.getElementById('dashTop3list');
+    const clearBtn = document.getElementById('clearBtn');
+    const dropArea = document.getElementById('dropArea');
+    const historyTbody = document.getElementById('historyTbody');
+    const noRecordsRow = document.getElementById('noRecordsRow');
+    const totalStat = document.getElementById('statTotalRec');
+    
+    if (!form) return;
+
+    // Drag and drop handlers
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+    });
+
+    dropArea.addEventListener('drop', handleDrop, false);
+
+    function handleDrop(e) {
+        let dt = e.dataTransfer;
+        let files = dt.files;
+        imgFile.files = files;
+        handleFiles(files);
+    }
+    
+    // Preview
+    imgFile.addEventListener('change', function() {
+        if (this.files && this.files[0]) {
+            handleFiles(this.files);
+        }
+    });
+    
+    function handleFiles(files) {
+        const file = files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                prevImg.src = e.target.result;
+                prevBox.style.display = 'block';
+                resBox.style.display = 'none';
+                errBox.style.display = 'none';
+                dropArea.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+    
+    // Clear
+    clearBtn.addEventListener('click', function() {
+        imgFile.value = '';
+        prevBox.style.display = 'none';
+        resBox.style.display = 'none';
+        dropArea.style.display = 'block';
+    });
+    
+    // Submit
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        if (!imgFile.files[0]) return;
+        
+        // Reset/Loading
+        resBox.style.display = 'none';
+        errBox.style.display = 'none';
+        loadBox.style.display = 'block';
+        subBtn.disabled = true;
+        
+        const formData = new FormData();
+        formData.append('image', imgFile.files[0]);
+        
+        try {
+            const response = await fetch('/user/recognize/', {
+                method: 'POST',
+                body: formData,
+                headers: {'X-CSRFToken': '{{ csrf_token }}'}
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Update recognition UI
+                charRes.textContent = data.predicted_character;
+                confRes.textContent = data.confidence.toFixed(1) + '%';
+                
+                top3list.innerHTML = '';
+                data.top_predictions.forEach(p => {
+                    const col = document.createElement('div');
+                    col.className = 'col-4';
+                    col.innerHTML = `
+                        <div class="p-2 border rounded-3 text-center bg-light">
+                            <span class="amharic-text fw-bold d-block fs-5">${p.character}</span>
+                            <small class="text-muted" style="font-size: 10px;">${p.confidence.toFixed(1)}%</small>
+                        </div>
+                    `;
+                    top3list.appendChild(col);
+                });
+                
+                resBox.style.display = 'block';
+                
+                // Add to history table immediately (SPA effect)
+                addNewHistoryRow(data);
+                
+                // Update total stat
+                if (totalStat) {
+                    let currentTotal = parseInt(totalStat.textContent);
+                    totalStat.textContent = currentTotal + 1;
+                }
+                
+            } else {
+                errBox.textContent = data.error;
+                errBox.style.display = 'block';
+            }
+            
+        } catch (err) {
+            errBox.textContent = 'Oops! ' + err.message;
+            errBox.style.display = 'block';
+        } finally {
+            loadBox.style.display = 'none';
+            subBtn.disabled = false;
+        }
+    });
+    
+    function addNewHistoryRow(data) {
+        if (noRecordsRow) noRecordsRow.style.display = 'none';
+        
+        const row = document.createElement('tr');
+        row.id = `result-${data.result_id}`;
+        row.className = 'animate__animated animate__fadeInLeft';
+        row.style.backgroundColor = 'rgba(40, 167, 69, 0.05)';
+        
+        row.innerHTML = `
+            <td class="px-4">
+                <img src="${data.image_url}" class="img-thumbnail border-0 shadow-sm" style="width: 50px; height: 50px; object-fit: contain; border-radius: 8px;">
+            </td>
+            <td>
+                <span class="amharic-text fs-4 fw-bold">${data.predicted_character}</span>
+            </td>
+            <td>
+                <span class="badge ${data.confidence >= 80 ? 'bg-success' : 'bg-warning'} bg-opacity-10 ${data.confidence >= 80 ? 'text-success' : 'text-warning'} border ${data.confidence >= 80 ? 'border-success' : 'border-warning'} border-opacity-25 px-2 py-1">
+                    ${data.confidence.toFixed(1)}%
+                </span>
+            </td>
+            <td>
+                <small class="text-muted">${data.timestamp}</small>
+            </td>
+            <td class="px-4 text-center">
+                <button class="btn btn-sm btn-outline-primary rounded-pill px-3 feedback-btn" data-result-id="${data.result_id}" data-label="${data.predicted_character}">
+                    <i class="bi bi-chat-left-text"></i> Feedback
+                </button>
+            </td>
+        `;
+        
+        if (historyTbody) {
+            historyTbody.insertBefore(row, historyTbody.firstChild);
+            // Re-attach listener for the new button
+            row.querySelector('.feedback-btn').addEventListener('click', function() {
+                showFeedbackModal(this.dataset.resultId, this.dataset.label);
+            });
+        }
+        
+        // Remove highlighting after 3 seconds
+        setTimeout(() => {
+            row.style.backgroundColor = '';
+        }, 3000);
+    }
+
+    // Attach listeners for existing buttons
+    document.querySelectorAll('.feedback-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            showFeedbackModal(this.dataset.resultId, this.dataset.label);
+        });
+    });
+})();
+
+// Global feedback modal functions
+window.showFeedbackModal = function(resultId, predictedLabel) {
+  document.getElementById('resultId').value = resultId;
+  document.getElementById('predictedLabel').textContent = predictedLabel;
+  document.getElementById('feedbackForm').reset();
+  document.getElementById('correctLabelDiv').style.display = 'none';
+  
+  const modal = new bootstrap.Modal(document.getElementById('feedbackModal'));
+  modal.show();
+}
+
+document.querySelectorAll('input[name="feedback"]').forEach(radio => {
+  radio.addEventListener('change', function() {
+    document.getElementById('correctLabelDiv').style.display = (this.value === 'incorrect') ? 'block' : 'none';
+  });
+});
+
+window.submitFeedback = function() {
+  const form = document.getElementById('feedbackForm');
+  const formData = new FormData(form);
+  const resultId = document.getElementById('resultId').value;
+  
+  fetch(`/user/feedback/${resultId}/`, {
+    method: 'POST',
+    body: formData,
+    headers: {'X-CSRFToken': '{{ csrf_token }}'}
+  })
+  .then(resp => resp.json())
+  .then(data => {
+    if (data.success) {
+      const modalInstance = bootstrap.Modal.getInstance(document.getElementById('feedbackModal'));
+      if (modalInstance) modalInstance.hide();
+      
+      // Update the row in history instead of reload
+      const row = document.getElementById(`result-${resultId}`);
+      if (row) {
+        const actionCell = row.cells[4];
+        const val = form.querySelector('input[name="feedback"]:checked').value;
+        let badgeClass = 'bg-secondary';
+        let label = 'Unsure';
+        if (val === 'correct') { badgeClass = 'bg-success'; label = 'Correct'; }
+        else if (val === 'incorrect') { badgeClass = 'bg-danger'; label = 'Incorrect'; }
+        
+        actionCell.innerHTML = `<span class="badge ${badgeClass} rounded-pill animate__animated animate__pulse"><i class="bi bi-check-circle"></i> ${label}</span>`;
+      }
+    } else {
+      alert(data.error);
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}History - Amharic OCR{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Recognition History</h4>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    {% if results %}
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Image</th>
+              <th>Predicted Character</th>
+              <th>Confidence</th>
+              <th>Feedback</th>
+              <th>Date</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+              <tr>
+                <td><img src="{{ r.image.url }}" alt="" style="height:40px;"></td>
+                <td>{{ r.predicted_character.character_label }}</td>
+                <td>{{ r.confidence_score|floatformat:2 }}</td>
+                <td>{{ r.get_user_feedback_display }}</td>
+                <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                  <a href="{% url 'user_portal:result_detail' r.id %}" class="btn btn-sm btn-outline-secondary">
+                    View
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p-3 mb-0 text-muted">No history yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

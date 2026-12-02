@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Result Detail - Amharic OCR{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Recognition Result Detail</h4>
+
+<div class="row">
+  <div class="col-md-4 mb-3">
+    <div class="card shadow-sm border-0">
+      <div class="card-body text-center">
+        <img src="{{ result.image.url }}" alt="" class="img-fluid mb-3 rounded">
+        <p class="mb-0 text-muted">{{ result.created_at|date:"Y-m-d H:i" }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-8 mb-3">
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body">
+        <h5>Prediction</h5>
+        <p class="mb-1">
+          <strong>Predicted Character:</strong> {{ result.predicted_character.character_label }}
+        </p>
+        <p class="mb-1">
+          <strong>Confidence:</strong> {{ result.confidence_score|floatformat:2 }}
+        </p>
+        <p class="mb-1">
+          <strong>Model:</strong> {{ result.model_used.name }}
+        </p>
+        <p class="mb-1">
+          <strong>Preprocessing Time:</strong> {{ result.preprocessing_time|floatformat:2 }} s
+        </p>
+        <p class="mb-0">
+          <strong>Recognition Time:</strong> {{ result.recognition_time|floatformat:2 }} s
+        </p>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body">
+        <h5 class="mb-3">Top Predictions</h5>
+        <ul class="mb-0">
+          {% for item in result.top_3_predictions %}
+            <li>{{ item.character }} ({{ item.confidence|floatformat:2 }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+      <div class="card-body">
+        <h5 class="mb-3">Feedback</h5>
+        <form method="post" action="{% url 'user_portal:submit_feedback' result.id %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Is this prediction correct?</label>
+            <select name="feedback" class="form-select" required>
+              <option value="correct" {% if result.user_feedback == 'correct' %}selected{% endif %}>Correct</option>
+              <option value="incorrect" {% if result.user_feedback == 'incorrect' %}selected{% endif %}>Incorrect</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">If incorrect, choose correct character</label>
+            <select name="correct_label" class="form-select">
+              <option value="">-- Select --</option>
+              {% for c in characters %}
+                <option value="{{ c.id }}" {% if result.correct_label and result.correct_label.id == c.id %}selected{% endif %}>
+                  {{ c.character_label }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Comment (optional)</label>
+            <textarea name="comment" rows="3" class="form-control">{{ result.feedback_comment }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Submit Feedback</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
